@@ -16,27 +16,38 @@ on:
       - 'v*-arm64'
 
 permissions:
-  contents: write # 必须开启，否则创建 Release 时会报 403 Resource not accessible
+  contents: write
 
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout upstream repository
         uses: actions/checkout@v4
         with:
           repository: icsharpcode/ILSpy
-          ref: ${{ github.event.inputs.git_ref || github.ref_name }}
+          ref: ${{ github.event.inputs.git_ref || 'master' }}
           submodules: recursive
 
       - name: Setup .NET SDK from global.json
         uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+          include-prerelease: true
 
       - name: Publish self-contained single-file for linux-arm64
         run: |
-          dotnet publish ICSharpCode.Decompiler.Console/ICSharpCode.Decompiler.Console.csproj \
+          if [ -f "ICSharpCode.ILSpyCmd/ICSharpCode.ILSpyCmd.csproj" ]; then
+            CSPROJ="ICSharpCode.ILSpyCmd/ICSharpCode.ILSpyCmd.csproj"
+          elif [ -f "ICSharpCode.Decompiler.Console/ICSharpCode.Decompiler.Console.csproj" ]; then
+            CSPROJ="ICSharpCode.Decompiler.Console/ICSharpCode.Decompiler.Console.csproj"
+          else
+            echo "Error: Could not find ilspycmd .csproj"
+            exit 1
+          fi
+          echo "Building project: $CSPROJ"
+
+          dotnet publish "$CSPROJ" \
             -c Release \
             -r linux-arm64 \
             --self-contained true \
