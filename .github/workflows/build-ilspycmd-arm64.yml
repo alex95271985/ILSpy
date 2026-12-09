@@ -1,21 +1,31 @@
-name: Build ilspycmd Linux ARM64
+name: Build and Release ilspycmd (Linux ARM64)
 
 on:
-  workflow_dispatch: # 支持在 GitHub Actions 页面手动一键触发
+  workflow_dispatch:
     inputs:
       git_ref:
-        description: 'Branch or tag to build (e.g. master or v9.1)'
-        required: false
+        description: '上游分支或标签 (如 master 或 v9.1)'
+        required: true
         default: 'master'
+      release_tag:
+        description: '发布的 Release 标签名 (如 v9.1-arm64)'
+        required: true
+        default: 'v9.1-arm64'
+  push:
+    tags:
+      - 'v*-arm64'
+
+permissions:
+  contents: write # 必须开启，否则创建 Release 时会报 403 Resource not accessible
 
 jobs:
-  build-arm64:
+  build-and-release:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.git_ref || 'master' }}
+          ref: ${{ github.event.inputs.git_ref || github.ref_name }}
           submodules: recursive
 
       - name: Setup .NET SDK from global.json
@@ -36,11 +46,26 @@ jobs:
             -p:DebugSymbols=false \
             -o ./dist-arm64
 
-      - name: Verify ELF architecture
-        run: file ./dist-arm64/ilspycmd
+      - name: Verify architecture and package tarball
+        run: |
+          chmod +x ./dist-arm64/ilspycmd
+          file ./dist-arm64/ilspycmd
+          mkdir -p ./release-assets
+          tar -czf ./release-assets/ilspycmd-linux-arm64.tar.gz -C ./dist-arm64 ilspycmd
+          cd ./release-assets && sha256sum ilspycmd-linux-arm64.tar.gz > ilspycmd-linux-arm64.tar.gz.sha256
 
-      - name: Upload ilspycmd artifact
+      - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ilspycmd-linux-arm64
-          path: ./dist-arm64/ilspycmd
+          path: ./release-assets/*
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: "ilspycmd Linux ARM64 (${{ github.event.inputs.release_tag || github.ref_name }})"
+          generate_release_notes: true
+          files: |
+            ./release-assets/ilspycmd-linux-arm64.tar.gz
+            ./release-assets/ilspycmd-linux-arm64.tar.gz.sha256
