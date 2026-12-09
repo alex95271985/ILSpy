@@ -25,6 +25,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          repository: icsharpcode/ILSpy
           ref: ${{ github.event.inputs.git_ref || github.ref_name }}
           submodules: recursive
 
