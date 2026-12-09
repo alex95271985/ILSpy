@@ -28,6 +28,7 @@ jobs:
           repository: icsharpcode/ILSpy
           ref: ${{ github.event.inputs.git_ref || 'v9.1' }}
           submodules: recursive
+          fetch-depth: 0
 
       - name: Setup .NET SDK from global.json
         uses: actions/setup-dotnet@v4
@@ -51,6 +52,7 @@ jobs:
             -c Release \
             -r linux-arm64 \
             --self-contained true \
+            -p:PackAsTool=false \
             -p:RestoreLockedMode=false \
             -p:PublishSingleFile=true \
             -p:IncludeNativeLibrariesForSelfExtract=true \
